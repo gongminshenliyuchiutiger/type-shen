@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TypeShen - Elite Typing Practice</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- 引入 Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+
+<body>
+    <div class="background-glow"></div>
+
+    <main class="container">
+        <header>
+            <div class="header-left">
+                <h1 class="logo">Type<span>Shen</span></h1>
+                <button id="lang-toggle" class="lang-btn"><i class="fa-solid fa-earth-americas"></i> EN / 中文</button>
+            </div>
+            <div class="stats-bar">
+                <div class="stat-item">
+                    <span class="label"><i class="fa-solid fa-trophy"></i> <span data-i18n="best-wpm">Best WPM</span></span>
+                    <span id="best-wpm" class="value">--</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label"><i class="fa-solid fa-fire"></i> <span data-i18n="wpm">WPM</span></span>
+                    <span id="wpm" class="value">00</span>
+                </div>
+                <div class="stat-item">
+                    <span class="label"><i class="fa-solid fa-bullseye"></i> <span data-i18n="accuracy">Accuracy</span></span>
+                    <span id="accuracy" class="value">0%</span>
+                </div>
+            </div>
+        </header>
+
+        <section class="mode-selector">
+            <button class="mode-btn active" data-mode="practice"><i class="fa-solid fa-keyboard"></i> <span data-i18n="mode-practice">Practice</span></button>
+            <button class="mode-btn" data-mode="timed"><i class="fa-solid fa-stopwatch"></i> <span data-i18n="mode-timed">60s Challenge</span></button>
+            <div id="timer-display" class="timer-hidden">60s</div>
+        </section>
+
+        <section class="game-area">
+            <canvas id="particle-canvas"></canvas>
+            <button id="speak-btn" class="speak-btn" title="Read Aloud"><i class="fa-solid fa-volume-high"></i></button>
+            <div id="translation-text" class="translation-text"></div>
+            <div id="text-display" class="typing-text">
+                <div id="caret" class="caret"></div>
+            </div>
+            <input type="text" id="typing-input" autocomplete="off" autofocus>
+        </section>
+
+        <!-- 結算 Modal -->
+        <div id="result-modal" class="modal-overlay">
+            <div class="modal-content">
+                <h2 id="modal-title">Perfect!</h2>
+                <div class="result-stats">
+                    <div class="stat-item">
+                        <span class="stat-label"><i class="fa-solid fa-fire"></i> <span data-i18n="wpm">WPM</span></span>
+                        <span id="modal-wpm" class="stat-value">00</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label"><i class="fa-solid fa-bullseye"></i> <span data-i18n="accuracy">Accuracy</span></span>
+                        <span id="modal-accuracy" class="stat-value">0%</span>
+                    </div>
+                </div>
+                <button id="modal-close" class="primary-btn"><i class="fa-solid fa-rotate-right"></i> <span data-i18n="restart">Restart</span></button>
+            </div>
+        </div>
+
+        <section id="keyboard-container" class="keyboard-container">
+            <!-- Keyboard will be generated or styled here -->
+            <div class="hand-prompts">
+                <div class="hand left-hand">
+                    <div class="finger f-l-pinky" data-finger="l-pinky"></div>
+                    <div class="finger f-l-ring" data-finger="l-ring"></div>
+                    <div class="finger f-l-middle" data-finger="l-middle"></div>
+                    <div class="finger f-l-index" data-finger="l-index"></div>
+                    <div class="finger f-l-thumb" data-finger="l-thumb"></div>
+                </div>
+                <div class="keyboard-grid" id="virtual-keyboard">
+                    <!-- Keys will be injected by script or kept static -->
+                </div>
+                <div class="hand right-hand">
+                    <div class="finger f-r-thumb" data-finger="r-thumb"></div>
+                    <div class="finger f-r-index" data-finger="r-index"></div>
+                    <div class="finger f-r-middle" data-finger="r-middle"></div>
+                    <div class="finger f-r-ring" data-finger="r-ring"></div>
+                    <div class="finger f-r-pinky" data-finger="r-pinky"></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="controls">
+            <button id="restart-btn" class="glass-btn"><i class="fa-solid fa-rotate-right"></i> <span data-i18n="restart">Restart (Esc)</span></button>
+        </section>
+    </main>
+
+    <div id="mascot-container" class="mascot-draggable">
+        <div id="mascot-bubble" class="speech-bubble" data-i18n="mascot-init">Let's type!</div>
+        <img src="image/LiyuChillGuy.svg" alt="Mascot" id="mascot-img">
+    </div>
+
+    <footer>
+        <p>Copyright &copy; Liyuchiutiger Gongminshen</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+
+</html>
