@@ -19,20 +19,30 @@ const modalWpm = document.getElementById('modal-wpm');
 const modalAccuracy = document.getElementById('modal-accuracy');
 const modalClose = document.getElementById('modal-close');
 const speakBtn = document.getElementById('speak-btn');
+const customArea = document.getElementById('custom-area');
+const customTextInput = document.getElementById('custom-text-input');
+const startCustomBtn = document.getElementById('start-custom-btn');
+const typingWrapper = document.getElementById('typing-wrapper');
 
 // Audio Context for sound effects
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
 function playTypeSound() {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(150 + Math.random() * 50, audioCtx.currentTime);
-    gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+    
+    // Default high-quality mechanical sound (Clicky/Blue feel)
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(450 + Math.random() * 50, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+    
     osc.connect(gain);
     gain.connect(audioCtx.destination);
     osc.start();
-    osc.stop(audioCtx.currentTime + 0.05);
+    osc.stop(audioCtx.currentTime + 0.1);
 }
 
 // Extended Sentence Pool
@@ -89,18 +99,8 @@ const i18n = {
         'wpm': 'WPM',
         'accuracy': 'Accuracy',
         'mode-practice': 'Practice',
-        'mode-timed': '60s Challenge',
-        'restart': 'Restart (Esc)',
-        'mascot-init': "Let's type!",
-        'modal-timeout': "Time's Up!",
-        'modal-perfect': "Perfect!",
-        'modal-good': "Good Job!",
-        quotes: {
-            idle: ["Let's type!", "Ready when you are.", "Keep it chill."],
-            slow: ["A bit slow, friend?", "Take your time.", "Consistency is key!"],
-            fast: ["GOD SPEED!", "FIRE FINGERS!", "You're a legend!", "Speed demon!"],
-            error: ["Oops! Take a breath.", "Mistakes happen.", "Focus up!"]
-        }
+        'mode-custom': 'Custom',
+        'start': 'Start'
     },
     zh: {
         'best-wpm': '最高速度',
@@ -118,7 +118,9 @@ const i18n = {
             slow: ["有點慢喔，朋友？", "慢慢來。", "穩定最重要！"],
             fast: ["神速！", "無影手！", "太強了！", "你是傳奇！"],
             error: ["哎呀！深呼吸。", "出錯了，沒關係。", "專注點！"]
-        }
+        },
+        'mode-custom': '自訂內容',
+        'start': '開始'
     }
 };
 
@@ -150,10 +152,16 @@ let mistakes = 0;
 let correctCharsCount = 0;
 let isTyping = false;
 let startTime;
-let gameMode = 'practice'; // 'practice' or 'timed'
+let gameMode = 'practice'; // 'practice', 'timed', or 'custom'
 let timeLeft = 60;
 let timerInterval;
+let customText = "";
+let wpmHistory = []; // Track WPM every second
 let bestWpm = localStorage.getItem('bestWpm') || 0;
+let ghostCursorIndex = 0;
+let ghostInterval;
+let customSegments = [];
+let currentSegmentIndex = 0;
 bestWpmDisplay.innerText = bestWpm;
 
 // Getters for i18n
@@ -161,17 +169,37 @@ function getQuotes() { return i18n[currentLang].quotes; }
 
 function initGame() {
     clearInterval(timerInterval);
-    const randomIndex = Math.floor(Math.random() * quotesPool.length);
-    const selectedQuote = quotesPool[randomIndex];
-    currentSentence = selectedQuote.en;
-
-    // Show translation if in Chinese mode
-    if (currentLang === 'zh') {
-        translationDisplay.innerText = selectedQuote.zh;
-        translationDisplay.style.opacity = "1";
+    clearInterval(ghostInterval);
+    
+    if (gameMode === 'custom' && !customText) {
+        customArea.classList.remove('custom-hidden');
+        typingWrapper.classList.add('custom-hidden');
+        return;
+    } else if (gameMode === 'custom') {
+        if (customSegments.length === 0) {
+            // Split into segments of max 200 chars, but at word boundaries
+            customSegments = customText.match(/.{1,200}(?:\s|$)/g) || [customText];
+            currentSegmentIndex = 0;
+        }
+        currentSentence = customSegments[currentSegmentIndex];
+        customArea.classList.add('custom-hidden');
+        typingWrapper.classList.remove('custom-hidden');
     } else {
-        translationDisplay.innerText = "";
-        translationDisplay.style.opacity = "0";
+        const randomIndex = Math.floor(Math.random() * quotesPool.length);
+        const selectedQuote = quotesPool[randomIndex];
+        currentSentence = selectedQuote.en;
+        customSegments = []; // Reset segments in other modes
+
+        // Show translation if in Chinese mode
+        if (currentLang === 'zh') {
+            translationDisplay.innerText = selectedQuote.zh;
+            translationDisplay.style.opacity = "1";
+        } else {
+            translationDisplay.innerText = "";
+            translationDisplay.style.opacity = "0";
+        }
+        customArea.classList.add('custom-hidden');
+        typingWrapper.classList.remove('custom-hidden');
     }
 
     textDisplay.innerHTML = "";
@@ -189,6 +217,7 @@ function initGame() {
     typingInput.value = "";
     wpmDisplay.innerText = "00";
     accuracyDisplay.innerText = "0%";
+    wpmHistory = [];
 
     if (gameMode === 'timed') {
         timeLeft = 60;
@@ -208,6 +237,8 @@ function initGame() {
     typingInput.focus();
     updateMascotMessage('idle');
     updateKeyboardHighlight(currentSentence[0]);
+    ghostCursorIndex = 0;
+    document.getElementById('caret-ghost').style.display = 'none';
 }
 
 function updateCaret() {
@@ -224,10 +255,34 @@ function updateCaret() {
     }
 }
 
+function updateGhostCaret() {
+    if (bestWpm <= 0) return;
+    const ghostCaret = document.getElementById('caret-ghost');
+    ghostCaret.style.display = 'block';
+
+    const characters = textDisplay.querySelectorAll('.char');
+    const totalChars = currentSentence.length;
+    // bestWpm * 5 (chars per word) / 60 (seconds) = chars per second
+    const charsPerSecond = (bestWpm * 5) / 60;
+    const timeElapsed = (new Date() - startTime) / 1000;
+    ghostCursorIndex = Math.min(Math.floor(timeElapsed * charsPerSecond), totalChars);
+
+    if (ghostCursorIndex < totalChars) {
+        const char = characters[ghostCursorIndex];
+        ghostCaret.style.left = `${char.offsetLeft}px`;
+        ghostCaret.style.top = `${char.offsetTop}px`;
+        ghostCaret.style.height = `${char.offsetHeight}px`;
+    } else {
+        ghostCaret.style.display = 'none';
+    }
+}
+
 function updateTimer() {
     if (timeLeft > 0) {
         timeLeft--;
         timerDisplay.innerText = `${timeLeft}s`;
+        const stats = calculateStats();
+        wpmHistory.push(stats.wpm);
     } else {
         finishGame(true);
     }
@@ -243,6 +298,15 @@ function handleTyping() {
         startTime = new Date();
         if (gameMode === 'timed') {
             timerInterval = setInterval(updateTimer, 1000);
+        } else {
+            // In practice/custom, track WPM every second manually
+            timerInterval = setInterval(() => {
+                const stats = calculateStats();
+                wpmHistory.push(stats.wpm);
+            }, 1000);
+        }
+        if (bestWpm > 0) {
+            ghostInterval = setInterval(updateGhostCaret, 100);
         }
     }
 
@@ -270,6 +334,7 @@ function handleTyping() {
                 mistakes++;
                 characters[characterIndex].classList.add("incorrect");
                 updateMascotMessage('error');
+                showWrongKeyHint(characters[characterIndex].innerText);
             }
 
             characters[characterIndex].classList.remove("current");
@@ -279,9 +344,14 @@ function handleTyping() {
                 characters[characterIndex].classList.add("current");
                 updateKeyboardHighlight(currentSentence[characterIndex]);
             } else {
-                if (gameMode === 'practice') {
-                    createParticles();
-                    finishGame();
+                if (gameMode === 'practice' || gameMode === 'custom') {
+                    if (gameMode === 'custom' && currentSegmentIndex < customSegments.length - 1) {
+                        currentSegmentIndex++;
+                        setTimeout(initGame, 0); // Next segment
+                    } else {
+                        createParticles();
+                        finishGame();
+                    }
                 } else {
                     const stats = calculateStats();
                     if (stats.wpm > 60) updateMascotMessage('fast');
@@ -336,6 +406,7 @@ function calculateStats() {
 
 function finishGame(isTimedOut = false) {
     clearInterval(timerInterval);
+    clearInterval(ghostInterval);
     isTyping = false;
     const stats = calculateStats();
     const finalWpm = stats.wpm;
@@ -362,6 +433,36 @@ function showResultModal(isTimedOut, wpm, accuracy) {
     modalWpm.innerText = wpm;
     modalAccuracy.innerText = `${accuracy}%`;
     resultModal.classList.add('active');
+    drawWpmChart();
+}
+
+function drawWpmChart() {
+    const chartContainer = document.getElementById('wpm-chart');
+    if (!chartContainer || wpmHistory.length < 2) return;
+
+    chartContainer.innerHTML = '';
+    const width = 400;
+    const height = 100;
+    const maxWpm = Math.max(...wpmHistory, 40);
+    const points = wpmHistory.map((wpm, i) => {
+        const x = (i / (wpmHistory.length - 1)) * width;
+        const y = height - (wpm / maxWpm) * height;
+        return `${x},${y}`;
+    }).join(' ');
+
+    const svg = `
+        <svg viewBox="0 0 ${width} ${height}" style="width: 100%; height: 100px;">
+            <defs>
+                <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="var(--primary-color)" stop-opacity="0.3"></stop>
+                    <stop offset="100%" stop-color="var(--primary-color)" stop-opacity="0"></stop>
+                </linearGradient>
+            </defs>
+            <path d="M 0 ${height} L ${points} L ${width} ${height} Z" fill="url(#chartGradient)"></path>
+            <polyline fill="none" stroke="var(--primary-color)" stroke-width="3" points="${points}" stroke-linejoin="round" stroke-linecap="round"></polyline>
+        </svg>
+    `;
+    chartContainer.innerHTML = svg;
 }
 
 modalClose.addEventListener('click', initGame);
@@ -453,8 +554,21 @@ modeBtns.forEach(btn => {
         modeBtns.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         gameMode = btn.dataset.mode;
+        if (gameMode === 'custom') {
+            customText = ""; // Reset custom text when switching to custom mode to show input
+            customSegments = [];
+            currentSegmentIndex = 0;
+        }
         initGame();
     });
+});
+
+startCustomBtn.addEventListener('click', () => {
+    const text = customTextInput.value.trim();
+    if (text) {
+        customText = text;
+        initGame();
+    }
 });
 
 // Event Listeners
@@ -528,6 +642,18 @@ function updateKeyboardHighlight(char) {
         if (targetFinger) targetFinger.classList.add('active');
     }
 }
+
+// Keyboard Hints
+function showWrongKeyHint(correctChar) {
+    const key = correctChar.toLowerCase() === ' ' ? 'space' : correctChar.toLowerCase();
+    const targetKey = document.querySelector(`.key[data-key="${key}"]`);
+    if (targetKey) {
+        targetKey.classList.add('key-wrong');
+        setTimeout(() => targetKey.classList.remove('key-wrong'), 500);
+    }
+}
+
+
 
 // Initial Focus and Game Load
 document.addEventListener("DOMContentLoaded", () => {

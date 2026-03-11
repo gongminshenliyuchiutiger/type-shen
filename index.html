@@ -20,7 +20,9 @@
         <header>
             <div class="header-left">
                 <h1 class="logo">Type<span>Shen</span></h1>
-                <button id="lang-toggle" class="lang-btn"><i class="fa-solid fa-earth-americas"></i> EN / 中文</button>
+                <div class="header-btns">
+                    <button id="lang-toggle" class="lang-btn"><i class="fa-solid fa-earth-americas"></i> EN / 中文</button>
+                </div>
             </div>
             <div class="stats-bar">
                 <div class="stat-item">
@@ -41,17 +43,25 @@
         <section class="mode-selector">
             <button class="mode-btn active" data-mode="practice"><i class="fa-solid fa-keyboard"></i> <span data-i18n="mode-practice">Practice</span></button>
             <button class="mode-btn" data-mode="timed"><i class="fa-solid fa-stopwatch"></i> <span data-i18n="mode-timed">60s Challenge</span></button>
+            <button class="mode-btn" data-mode="custom"><i class="fa-solid fa-pen-to-square"></i> <span data-i18n="mode-custom">Custom</span></button>
             <div id="timer-display" class="timer-hidden">60s</div>
         </section>
 
         <section class="game-area">
             <canvas id="particle-canvas"></canvas>
-            <button id="speak-btn" class="speak-btn" title="Read Aloud"><i class="fa-solid fa-volume-high"></i></button>
-            <div id="translation-text" class="translation-text"></div>
-            <div id="text-display" class="typing-text">
-                <div id="caret" class="caret"></div>
+            <div id="custom-area" class="custom-hidden">
+                <textarea id="custom-text-input" placeholder="Paste your text here... (Articles, sentences, etc.)"></textarea>
+                <button id="start-custom-btn" class="primary-btn"><i class="fa-solid fa-play"></i> <span data-i18n="start">Start</span></button>
             </div>
-            <input type="text" id="typing-input" autocomplete="off" autofocus>
+            <div id="typing-wrapper">
+                <button id="speak-btn" class="speak-btn" title="Read Aloud"><i class="fa-solid fa-volume-high"></i></button>
+                <div id="translation-text" class="translation-text"></div>
+                <div id="text-display" class="typing-text">
+                    <div id="caret" class="caret"></div>
+                    <div id="caret-ghost" class="caret-ghost"></div>
+                </div>
+                <input type="text" id="typing-input" autocomplete="off" autofocus>
+            </div>
         </section>
 
         <!-- 結算 Modal -->
@@ -67,6 +77,9 @@
                         <span class="stat-label"><i class="fa-solid fa-bullseye"></i> <span data-i18n="accuracy">Accuracy</span></span>
                         <span id="modal-accuracy" class="stat-value">0%</span>
                     </div>
+                </div>
+                <div id="wpm-chart-container">
+                    <div id="wpm-chart"></div>
                 </div>
                 <button id="modal-close" class="primary-btn"><i class="fa-solid fa-rotate-right"></i> <span data-i18n="restart">Restart</span></button>
             </div>
